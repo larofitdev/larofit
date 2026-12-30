@@ -2,12 +2,29 @@
 // Turns one short line of coaching text into natural-sounding speech (MP3).
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
-const OPENAI_URL = "https://api.openai.com/v1/audio/speech";
-const MODEL = "gpt-4o-mini-tts";
-const ALLOWED_VOICES = ["marin", "cedar", "coral", "ash"];
-const INSTRUCTIONS =
-  "You are a personal trainer talking to a client through their earbuds in the middle of a workout. " +
-  "Sound warm, clear and upbeat, at a brisk natural pace. Say numbers and units naturally.";
+// Kokoro on DeepInfra (OpenAI's gpt-4o-mini-tts, used before, shuts down on 2027-01-06)
+const SPEECH_URL = "https://api.deepinfra.com/v1/audio/speech";
+const MODEL = "hexgrad/Kokoro-82M";
+// The app's voice names (kept, so installed copies need no update) and the Kokoro voice each one plays
+const VOICES: Record<string, string> = {
+  marin: "af_heart",
+  coral: "af_bella",
+  cedar: "am_michael",
+  ash: "am_fenrir",
+};
+const SPEED = 1.1;   // a little brisker than normal, as a trainer would talk
+
+// SAFETY NET, until 2027-01-06: if DeepInfra can't be used, the old OpenAI voice says the line.
+// After that date OpenAI refuses the request; this function can then be deleted.
+async function oldVoice(text: string, voice: string): Promise<ArrayBuffer> {
+  const response = await fetch("https://api.openai.com/v1/audio/speech", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": `Bearer ${Deno.env.get("OPENAI_API_KEY")}` },
+    body: JSON.stringify({ model: "gpt-4o-mini-tts", voice, input: text, response_format: "mp3" }),
+  });
+  if (!response.ok) throw new Error(`old voice failed (${response.status})`);
+  return await response.arrayBuffer();
+}
 
 const MAX_TEXT_CHARS = 700;
 // Spoken lines per user per UTC day. A voice workout is roughly 100–150.
@@ -73,9 +90,7 @@ serve(async (req) => {
     const userId = await getUserId(jwt);
     if (!userId) return json({ error: "Invalid or expired token" }, 401);
 
-    const openaiKey = Deno.env.get("OPENAI_API_KEY");
-    if (!openaiKey) return json({ error: "API key not configured" }, 500);
-
+    const speechKey = Deno.env.get("DEEPINFRA_API_KEY");
     let body;
     try {
       body = await req.json();
@@ -85,7 +100,7 @@ serve(async (req) => {
     const text = typeof body?.text === "string" ? body.text.trim() : "";
     if (!text) return json({ error: "text is required" }, 400);
     if (text.length > MAX_TEXT_CHARS) return json({ error: "Text too long" }, 413);
-    if (!ALLOWED_VOICES.includes(body.voice)) return json({ error: "Voice not allowed" }, 400);
+    if (!Object.hasOwn(VOICES, body.voice)) return json({ error: "Voice not allowed" }, 400);
 
     if ((await countCall(userId)) > DAILY_LIMIT) {
       return json({ error: "Daily speech limit reached. Try again tomorrow." }, 429);
@@ -98,26 +113,28 @@ serve(async (req) => {
     // and whichever finishes first is used, so one slow request doesn't stall the coach.
     const aborts: AbortController[] = [];
     const attempt = async (): Promise<ArrayBuffer> => {
+      if (!speechKey) throw new Error("DEEPINFRA_API_KEY is not set");
       const abort = new AbortController();
       aborts.push(abort);
-      const response = await fetch(OPENAI_URL, {
+      const response = await fetch(SPEECH_URL, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${openaiKey}`,
+          "Authorization": `Bearer ${speechKey}`,
         },
         body: JSON.stringify({
           model: MODEL,
-          voice: body.voice,
+          voice: VOICES[body.voice],
           input: text,
-          instructions: INSTRUCTIONS,
-          response_format: "mp3",
+          speed: SPEED,
+          response_format: "mp3",   // the default is wav, which is far larger to download
         }),
         signal: abort.signal,
       });
       if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.error?.message || "Speech failed");
+        const detail = data?.error?.message || data?.detail;
+        throw new Error(typeof detail === "string" ? detail : `Speech failed (${response.status})`);
       }
       return await response.arrayBuffer();
     };
@@ -132,12 +149,18 @@ serve(async (req) => {
       });
     });
 
-    let audio: ArrayBuffer;
+    let audio: ArrayBuffer, source = "deepinfra";
     try {
       audio = await Promise.any([first, second]);
     } catch (err) {
       const reason = err instanceof AggregateError ? err.errors[0] : err;
-      return json({ error: reason?.message || "Speech failed" }, 502);
+      console.error("DeepInfra speech failed:", reason?.message);
+      try {
+        audio = await oldVoice(text, body.voice);
+        source = "openai";
+      } catch {
+        return json({ error: reason?.message || "Speech failed" }, 502);
+      }
     } finally {
       for (const a of aborts) a.abort();   // stops whichever request is still running
     }
@@ -147,7 +170,7 @@ serve(async (req) => {
         ...corsHeaders,
         "Content-Type": "audio/mpeg",
         "Access-Control-Expose-Headers": "X-Timing",
-        "X-Timing": `setup=${tCounted - tStart};speech=${Date.now() - tCounted};hedged=${hedged ? 1 : 0}`,
+        "X-Timing": `setup=${tCounted - tStart};speech=${Date.now() - tCounted};hedged=${hedged ? 1 : 0};source=${source}`,
       },
     });
 

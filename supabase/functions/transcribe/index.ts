@@ -3,7 +3,10 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 const OPENAI_URL = "https://api.openai.com/v1/audio/transcriptions";
-const MODEL = "gpt-4o-mini-transcribe";
+// Replaces gpt-4o-mini-transcribe, which shuts down on 2027-02-26
+const MODEL = "gpt-transcribe";
+// SAFETY NET, until 2027-02-26: used only if the new model refuses a clip. Can then be deleted.
+const OLD_MODEL = "gpt-4o-mini-transcribe";
 // Context only — no example commands, so silence can't be "heard" as one
 const PROMPT = "Short spoken gym workout commands in English.";
 
@@ -84,19 +87,26 @@ serve(async (req) => {
       return json({ error: "Daily voice limit reached. Try again tomorrow." }, 429);
     }
 
-    const form = new FormData();
-    form.append("file", new File([audio], "phrase.wav", { type: "audio/wav" }));
-    form.append("model", MODEL);
-    form.append("prompt", PROMPT);
-    // English only: without it, a grunt or a clatter sometimes comes back as German or Japanese words
-    form.append("language", "en");
-
-    const response = await fetch(OPENAI_URL, {
-      method: "POST",
-      headers: { "Authorization": `Bearer ${openaiKey}` },
-      body: form,
-    });
-    const data = await response.json();
+    const ask = async (model: string) => {
+      const form = new FormData();
+      form.append("file", new File([audio], "phrase.wav", { type: "audio/wav" }));
+      form.append("model", model);
+      form.append("prompt", PROMPT);
+      // English only: without it, a grunt or a clatter sometimes comes back as German or Japanese words
+      // (gpt-transcribe takes a list, "languages", in place of the older models' "language")
+      form.append(model === MODEL ? "languages[]" : "language", "en");
+      const response = await fetch(OPENAI_URL, {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${openaiKey}` },
+        body: form,
+      });
+      return { response, data: await response.json() };
+    };
+    let { response, data } = await ask(MODEL);
+    if (!response.ok) {
+      console.error(`${MODEL} failed (${response.status}):`, data?.error?.message);
+      ({ response, data } = await ask(OLD_MODEL));
+    }
     if (!response.ok) {
       return json({ error: data?.error?.message || "Transcription failed" }, 502);
     }

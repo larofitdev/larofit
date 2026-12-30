@@ -2,7 +2,7 @@
 // Edit the text here, then from the project folder run:  node tools/make-legal.mjs
 import fs from 'fs';
 
-const UPDATED = 'October 22, 2026';
+const UPDATED = 'December 30, 2026';
 const T = s => `<span class="todo">${s}</span>`;   // something only the owner can fill in
 const NAME = 'LARO Fit LLC';
 const EMAIL = '<a href="mailto:support@larofit.com">support@larofit.com</a>';
@@ -108,7 +108,8 @@ const privacy = page('privacy.html', 'Privacy Policy',
   <div class="tablewrap"><table>
     <tr><th>Company</th><th>What it does for LaroFit</th><th>What it receives</th></tr>
     <tr><td><strong>Supabase</strong></td><td>Stores your account and all your LaroFit data, and handles sign-in.</td><td>Everything listed under “What we collect”.</td></tr>
-    <tr><td><strong>OpenAI</strong></td><td>Turns your speech into text, and the coach’s lines into speech.</td><td>Short audio clips from Voice workouts, and the text of the coach’s lines.</td></tr>
+    <tr><td><strong>OpenAI</strong></td><td>Turns your speech into text.</td><td>Short audio clips from Voice workouts.</td></tr>
+    <tr><td><strong>DeepInfra</strong></td><td>Turns the coach’s lines into speech.</td><td>The text of the coach’s lines.</td></tr>
     <tr><td><strong>Anthropic</strong></td><td>Runs the AI workout builder and helps interpret spoken commands the app does not recognise.</td><td>Your messages to the builder, relevant profile and exercise details, and the text of some spoken phrases.</td></tr>
     <tr><td><strong>Cloudflare</strong></td><td>Delivers the app and the exercise videos to your device.</td><td>Standard web request details, such as your IP address.</td></tr>
   </table></div>

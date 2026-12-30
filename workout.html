@@ -9,7 +9,7 @@
 <title>LaroFit — Workout</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="larofit.css?v=147">
+<link rel="stylesheet" href="larofit.css?v=148">
 <style>
 /* ── PREVENT iOS ZOOM ON INPUT FOCUS ── */
 input[type="number"], input[type="text"], select, textarea { font-size: 16px !important; }
@@ -761,10 +761,10 @@ body.rest-open { overflow: hidden; position: fixed; width: 100%; }
 </head>
 <body>
 
-<script src="supabase-client.js?v=147"></script>
-<script src="larofit-exercises.js?v=147"></script>
+<script src="supabase-client.js?v=148"></script>
+<script src="larofit-exercises.js?v=148"></script>
 <script>window.LF_PAGE = 'workout';</script>
-<script src="larofit-nav.js?v=147"></script>
+<script src="larofit-nav.js?v=148"></script>
 
 <main class="lf-main-desktop" id="main">
 
@@ -3888,7 +3888,7 @@ const voiceVad = { floor: 0.005, inSpeech: false, hot: 0, quietMs: 0, pre: [], s
 
 // Rolling record of what the mic and speech did, for diagnosing voice problems
 let voiceLog = [];
-const VOICE_BUILD = 124;
+const VOICE_BUILD = 125;
 // The whole workout is kept (an hour and a half is about 1,500 lines). The same line over and
 // over (the audio engine retried every 5 seconds while stuck) is written once with a count,
 // so it can't push the start of the workout out of the log.
@@ -4306,6 +4306,7 @@ function voiceKeepWarm() {
 function voiceHealthCheck() {
   if (workoutMode !== 'voice' || !voiceReady || document.hidden) return;
   voiceKeepWarm();
+  if (voiceRepairTimer) return;   // the phone's voice is talking, or its repair below is about to run
   const blocks = voiceVad.blocks; voiceVad.blocks = 0;
   if (voicePhase === 'idle' || voiceMicPending) return;
   if (voiceCheckEarbuds()) return;   // earbuds are out: nothing to check until they are back
@@ -6635,9 +6636,36 @@ async function voiceSayOne(text, isCurrent) {
   return voiceSayWithPhone(text);
 }
 
+// On iOS 27 the phone's own voice cuts off the open microphone a second or two after it
+// starts talking, and the phone never gives it back (WebKit bug 218815; seen in the
+// 2026-12-30 logs, where the health check took 10 to 20 seconds to recover each time).
+// So each time it speaks, look once it should have finished, and if the mic was cut off,
+// start a new one at once. "Finished" can't be trusted: iOS reports it straight away, so
+// the length of the line is used instead.
+let voicePhoneFrom = 0, voicePhoneUntil = 0, voiceRepairTimer = null;
+function voiceWatchPhoneVoice(text) {
+  voicePhoneFrom = Date.now();
+  voicePhoneUntil = Math.max(voicePhoneUntil, voicePhoneFrom) + 600 + text.length * 70;
+  clearTimeout(voiceRepairTimer);
+  voiceRepairTimer = setTimeout(voiceRepairCheck, 400);
+}
+function voiceRepairCheck() {
+  voiceRepairTimer = null;
+  if (workoutMode !== 'voice' || !voiceReady || voicePhase === 'idle' || document.hidden || voiceEarbudsOut || voiceOffEarbudsSince) return;
+  const now = Date.now(), again = () => { voiceRepairTimer = setTimeout(voiceRepairCheck, 400); };
+  // Still talking (or another line is playing, which a new engine would cut off). Not for ever, though.
+  if (now < voicePhoneUntil || voiceMicPending || (voiceSpeaking && now < voicePhoneUntil + 8000)) { again(); return; }
+  const track = voiceMicStream && voiceMicStream.getAudioTracks()[0];
+  if (!track || track.muted || track.readyState !== 'live' || voiceCtx.state !== 'running') {
+    voiceTrouble = 0; voiceMutedChecks = 0;
+    voiceRebuildAudio('the phone voice cut off the mic');
+  } else if (now < voicePhoneFrom + 3500) again();   // after a very short line the cut-off can still be on its way
+}
+
 function voiceSayWithPhone(text) {
   return new Promise(resolve => {
     if (!window.speechSynthesis) return resolve('no speech on this device');
+    voiceWatchPhoneVoice(text);
     const utt = new SpeechSynthesisUtterance(text);
     utt.rate=1.05; utt.pitch=1.0; utt.volume=1.0;
     let done = false;
@@ -6691,6 +6719,7 @@ function voiceStopSpeech() {
   voiceSpeakChain = Promise.resolve();
   if (voiceStopCurrent) voiceStopCurrent();
   if (window.speechSynthesis) window.speechSynthesis.cancel();
+  voicePhoneUntil = 0;   // the phone's voice has been stopped too
 }
 
 // Speaks through the earbuds. The mic gate is closed while the app talks and
