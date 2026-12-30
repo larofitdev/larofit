@@ -10,8 +10,13 @@
  */
 
 // ── SUPABASE CONFIG ───────────────────────────────────────────
-const SUPABASE_URL      = 'https://sdaswuokokoxgsuwfjpg.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNkYXN3dW9rb2tveGdzdXdmanBnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0MDAxMzAsImV4cCI6MjA5NDk3NjEzMH0.1j8Q9EOL5lbabDZGaux4yEgB9LcCJCacRiEIWMDeoKA';
+// The test copy of the trainer version (this one web address only) uses a separate database
+// that holds made-up people. Everywhere else the app uses the live one.
+const LF_TEST_SITE      = location.hostname === 'trainer-link.larofit.pages.dev';
+const SUPABASE_URL      = LF_TEST_SITE ? 'https://dbdygblgxqzxnfnqrjma.supabase.co' : 'https://sdaswuokokoxgsuwfjpg.supabase.co';
+const SUPABASE_ANON_KEY = LF_TEST_SITE
+  ? 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRiZHlnYmxneHF6eG5mbnFyam1hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2Mzk0MjEsImV4cCI6MjExNDIxNTQyMX0.27SqlcGnCUsXDM5RUoAqQG0v1FBZvIuUVFTUjWYhCrQ'
+  : 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNkYXN3dW9rb2tveGdzdXdmanBnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0MDAxMzAsImV4cCI6MjA5NDk3NjEzMH0.1j8Q9EOL5lbabDZGaux4yEgB9LcCJCacRiEIWMDeoKA';
 
 // Load Supabase JS from CDN (injected once)
 (function loadSupabaseSDK() {
@@ -148,7 +153,7 @@ window.LF = {
             name:      firstName,
             ...(extra || {}),   // e.g. when the terms were accepted
           },
-          emailRedirectTo: 'https://larofit.com/verified.html'
+          emailRedirectTo: (LF_TEST_SITE ? location.origin : 'https://larofit.com') + '/verified.html'
         }
       });
       return { data, error };
@@ -190,7 +195,7 @@ window.LF = {
     async resetPassword(email) {
       const sb = await lfReady();
       return sb.auth.resetPasswordForEmail(email, {
-        redirectTo: 'https://larofit.com/login.html?reset=1'
+        redirectTo: (LF_TEST_SITE ? location.origin : 'https://larofit.com') + '/login.html?reset=1'
       });
     },
 
@@ -681,6 +686,41 @@ window.LF = {
   }
 
 };
+
+// ── TRAINERS AND CLIENTS ──────────────────────────────────────
+// An invite is a link to join.html?i=<code>. Someone new signs up first, confirms their email
+// and may then open the app from the home screen, which shares nothing with the browser. So
+// the code is also kept with the new account, and Home opens the join page the first time.
+LF.trainer = {
+  codeIn(value) { return /^[0-9a-f]{32}$/.test(value || '') ? value : ''; },
+  inviteFromUrl() { return this.codeIn(new URLSearchParams(location.search).get('i')); },
+  joinUrl(code) { return 'join.html?i=' + code; },
+  // The invite kept with the account at sign-up and not answered yet
+  async waitingInvite() {
+    const user = await LF.auth.user();
+    return this.codeIn(user && user.user_metadata && user.user_metadata.invite);
+  },
+  async clearInvite() {
+    if (!(await this.waitingInvite())) return;
+    const sb = await lfReady();
+    await sb.auth.updateUser({ data: { invite: null } });
+  },
+  // Runs one of the database's trainer functions; throws when it could not be reached
+  async call(name, args) {
+    const sb = await lfReady();
+    const { data, error } = await sb.rpc(name, args || {});
+    if (error) throw new Error(error.message);
+    return data;
+  },
+};
+
+// A clear label on the test copy, so it is never mistaken for the real app
+if (LF_TEST_SITE) document.addEventListener('DOMContentLoaded', () => {
+  const tag = document.createElement('div');
+  tag.textContent = 'TEST COPY';
+  tag.style.cssText = 'position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);z-index:3000;pointer-events:none;background:#b45309;color:#fff;font:700 10px/1 sans-serif;letter-spacing:0.08em;padding:4px 10px;border-radius:0 0 8px 8px;';
+  document.body.appendChild(tag);
+});
 
 // ── AUTOMATIC BACKGROUND SYNC ─────────────────────────────────
 // Self-heals any workout saved locally but not yet pushed to the cloud

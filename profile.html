@@ -9,7 +9,7 @@
 <title>LaroFit — Profile</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="larofit.css?v=152">
+<link rel="stylesheet" href="larofit.css?v=153">
 <style>
 /* ── PREVENT iOS ZOOM ON INPUT FOCUS ── */
 input[type="text"], input[type="email"], input[type="number"],
@@ -280,10 +280,10 @@ button, input, select, a, textarea { touch-action: manipulation; }
 </head>
 <body>
 
-<script src="supabase-client.js?v=152"></script>
-<script src="larofit-exercises.js?v=152"></script>
+<script src="supabase-client.js?v=153"></script>
+<script src="larofit-exercises.js?v=153"></script>
 <script>window.LF_PAGE = 'profile';</script>
-<script src="larofit-nav.js?v=152"></script>
+<script src="larofit-nav.js?v=153"></script>
 
 <main class="lf-main-desktop" id="main">
 
@@ -610,6 +610,43 @@ button, input, select, a, textarea { touch-action: manipulation; }
     </div>
   </div>
 
+  <!-- ── TRAINER (only for people who have a trainer, or are one) ── -->
+  <div id="trainer-section" style="display:none;">
+    <div class="lf-section-label">Trainer</div>
+    <div class="prof-section" style="overflow:hidden;">
+      <a class="nav-link-row" id="trainer-page-row" href="trainer.html" style="display:none;">
+        <div class="nav-link-icon">📋</div>
+        <div class="nav-link-text"><div class="nav-link-title">My clients</div><div class="nav-link-sub">Invite clients and see their workouts</div></div>
+        <div class="nav-link-arrow">›</div>
+      </a>
+      <div id="my-trainer" style="display:none;">
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-label" id="my-trainer-name"></div>
+            <div class="toggle-sub">Can see your name, workouts and program names</div>
+          </div>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-label">Share measurements</div>
+            <div class="toggle-sub">Also let your trainer see your body weight and measurements</div>
+          </div>
+          <label class="lf-toggle">
+            <input type="checkbox" id="tog-share-meas" aria-label="Share measurements with my trainer" onchange="shareMeasurements(this)">
+            <span class="lf-toggle-slider"></span>
+          </label>
+        </div>
+        <div class="danger-row">
+          <div>
+            <div class="danger-label">Leave trainer</div>
+            <div class="danger-sub">They stop seeing your data. You keep your workouts.</div>
+          </div>
+          <button class="btn btn-outline btn-sm" id="leave-trainer-btn" onclick="leaveTrainer(this)">Leave</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ── LEGAL ── -->
   <div class="lf-section-label">Legal</div>
   <div class="prof-section" style="overflow:hidden;">
@@ -677,6 +714,7 @@ async function init() {
   await LF.ready();
   const ok = await LF.guard();
   if (!ok) return;
+  loadTrainer();
 
   // Load from Supabase, fall back to localStorage
   const profile  = await LF.db.getProfile() || {};
@@ -984,7 +1022,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 // ── COACH VOICE ────────────────────────────────────────────────────────────
 // 'phone' is the device's built-in voice; the others are natural AI voices from the `speak` function
 const COACH_VOICES = [['marin', 'Marin'], ['cedar', 'Cedar'], ['coral', 'Coral'], ['ash', 'Ash'], ['phone', 'Phone voice']];
-const COACH_SPEAK_URL = 'https://sdaswuokokoxgsuwfjpg.supabase.co/functions/v1/speak';
+const COACH_SPEAK_URL = SUPABASE_URL + '/functions/v1/speak';
 const COACH_SAMPLE = 'Set two, twenty pounds. Say your reps when you finish.';
 let coachCtx = null, coachPlaying = null, coachPick = 0;
 
@@ -1074,6 +1112,41 @@ function saveSetting(key, val) {
 // Settings changed on another device have just arrived: show them
 window.addEventListener('lf:settings', () => location.reload());
 
+// ── TRAINER ────────────────────────────────────────────────────────────────
+async function loadTrainer() {
+  let mine = null, account = null;
+  try { [mine, account] = await Promise.all([LF.trainer.call('my_trainer'), LF.trainer.call('my_trainer_account')]); } catch (e) { return; }
+  const isTrainer = !!(account && account.active);
+  document.getElementById('trainer-page-row').style.display = isTrainer ? '' : 'none';
+  document.getElementById('my-trainer').style.display = mine ? '' : 'none';
+  if (mine) {
+    document.getElementById('my-trainer-name').textContent = mine.business_name;
+    document.getElementById('tog-share-meas').checked = mine.share_measurements;
+  }
+  document.getElementById('trainer-section').style.display = mine || isTrainer ? '' : 'none';
+}
+async function shareMeasurements(box) {
+  box.disabled = true;
+  try {
+    if (!(await LF.trainer.call('set_measurement_sharing', { p_share: box.checked }))) throw new Error('no trainer');
+    showToast(box.checked ? 'Measurements shared' : 'Measurements hidden');
+  } catch (e) { box.checked = !box.checked; showToast('Not changed. Check your connection.'); }
+  box.disabled = false;
+}
+let leaveArmed = null;
+async function leaveTrainer(btn) {
+  if (!leaveArmed) {   // first tap asks, as Delete account does
+    btn.textContent = 'Tap again to leave';
+    leaveArmed = setTimeout(() => { leaveArmed = null; btn.textContent = 'Leave'; }, 4000);
+    return;
+  }
+  clearTimeout(leaveArmed); leaveArmed = null;
+  btn.disabled = true; btn.textContent = 'Leaving…';
+  try { await LF.trainer.call('leave_trainer'); showToast('You have left your trainer'); await loadTrainer(); }
+  catch (e) { showToast('Not changed. Check your connection.'); }
+  btn.disabled = false; btn.textContent = 'Leave';
+}
+
 // ── DOWNLOAD MY DATA ───────────────────────────────────────────────────────
 // Everything LaroFit holds for this account, as one file
 async function downloadMyData() {
@@ -1088,12 +1161,14 @@ async function downloadMyData() {
     ]);
     let voiceLogs = [];
     try { voiceLogs = (await sb.from('voice_logs').select('created_at, build, reason, log').order('created_at')).data || []; } catch (e) {}
+    let trainer = null;
+    try { trainer = await LF.trainer.call('my_trainer'); } catch (e) {}
     const meta = user.user_metadata || {};
     const data = {
       exportedAt: new Date().toISOString(),
       account: { email: user.email, name: meta.full_name || meta.name || null, createdAt: user.created_at, termsAcceptedAt: meta.terms_accepted_at || null, termsVersion: meta.terms_version || null },
       settings: JSON.parse(localStorage.getItem('lf_settings') || '{}'),
-      profile, programs, workoutHistory, customExercises, measurements, voiceLogs
+      profile, programs, workoutHistory, customExercises, measurements, voiceLogs, trainer
     };
     const name = 'larofit-data-' + new Date().toISOString().slice(0, 10) + '.json';
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });

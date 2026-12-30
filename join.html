@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1a1a1a">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>LaroFit — Join your trainer</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="larofit.css?v=153">
+<style>
+body { margin: 0; background: #1a1a1a; color: var(--text); font-family: var(--font-body); }
+.jn { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.jn-hero { padding: calc(28px + env(safe-area-inset-top, 0px)) 24px 24px; text-align: center; }
+.jn-logo { font-family: var(--font-display); font-size: 22px; letter-spacing: 3px; color: #fff; margin-bottom: 14px; }
+.jn-logo span { color: var(--volt); }
+.jn-hero h1 { font-family: var(--font-display); font-size: 34px; font-weight: 400; letter-spacing: 1px; line-height: 1.05; color: #fff; margin: 0; overflow-wrap: anywhere; }
+.jn-card { flex: 1; width: 100%; max-width: 560px; margin: 0 auto; box-sizing: border-box; background: var(--bg); border-radius: 24px 24px 0 0; padding: 22px 20px calc(28px + env(safe-area-inset-bottom, 0px)); }
+.jn-card p { font-size: 15px; line-height: 1.55; color: var(--text-2); margin: 0 0 14px; }
+.jn-list { list-style: none; margin: 0 0 14px; padding: 0; }
+.jn-list li { font-size: 14px; line-height: 1.45; color: var(--text-2); padding: 7px 0 7px 26px; position: relative; }
+.jn-list li::before { content: '✓'; position: absolute; left: 2px; color: var(--volt-dark); font-weight: 700; }
+.jn-list li.no::before { content: '✕'; color: var(--text-3); }
+.jn-label { font-size: 12px; font-weight: 700; color: var(--text-2); margin-bottom: 2px; }
+.jn-share { display: flex; align-items: center; gap: 12px; background: var(--bg-card); border: 0.5px solid var(--border-md); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 16px; font-size: 14px; line-height: 1.4; cursor: pointer; }
+.jn-share input { width: 24px; height: 24px; margin: 0; flex: none; accent-color: var(--volt-dark); }
+.jn-share small { display: block; color: var(--text-2); font-size: 12px; margin-top: 2px; }
+.jn .btn { box-sizing: border-box; width: 100%; min-height: 50px; margin-bottom: 10px; text-decoration: none; display: flex; align-items: center; justify-content: center; }
+.jn-who { font-size: 12px; color: var(--text-2); text-align: center; line-height: 1.5; overflow-wrap: anywhere; }
+.jn-who button { background: none; border: none; font: inherit; font-weight: 700; color: var(--text); text-decoration: underline; cursor: pointer; padding: 12px 4px; }
+.jn-err { font-size: 14px; color: var(--danger); margin: 0 0 12px; }
+</style>
+</head>
+<body>
+<script src="supabase-client.js?v=153"></script>
+<main class="jn">
+  <div class="jn-hero"><div class="jn-logo">LARO<span>FIT</span></div><h1 id="jn-title">One moment…</h1></div>
+  <div class="jn-card" id="jn-card" aria-live="polite"></div>
+</main>
+<script>
+const card = document.getElementById('jn-card'), title = document.getElementById('jn-title');
+const code = LF.trainer.inviteFromUrl();
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const HOME = '<a class="btn btn-volt" href="index.html">Go to LaroFit</a>';
+function say(heading, text, buttons) { title.textContent = heading; card.innerHTML = '<p>' + esc(text) + '</p>' + (buttons || HOME); }
+
+const PROBLEM = {
+  missing:     ['Invite not found', 'This link doesn’t match an invite. Check that you opened the whole link, or ask your trainer for a new one.'],
+  used:        ['Invite already used', 'Each invite works once. Ask your trainer for a new one.'],
+  expired:     ['Invite expired', 'This invite no longer works. Ask your trainer for a new one.'],
+  own_invite:  ['This is your own invite', 'Send the link to a client. You can’t join yourself.'],
+  has_trainer: ['You already have a trainer', 'You can have one trainer at a time. To switch, leave your current trainer in Profile, then open this link again.'],
+};
+// These won't change by trying again, so Home stops bringing the person back here
+async function problem(reason) { try { await LF.trainer.clearInvite(); } catch (e) {} say(...PROBLEM[reason]); }
+
+async function start() {
+  if (!code) return say(...PROBLEM.missing);
+  title.textContent = 'One moment…'; card.innerHTML = '';
+  let info, user, mine = null;
+  try {
+    await LF.ready();
+    user = await LF.auth.user();
+    if (user && !(await LF.guard())) return;
+    info = await LF.trainer.call('invite_info', { p_code: code });
+    if (user) mine = await LF.trainer.call('my_trainer');
+  } catch (e) {
+    return say('Can’t load the invite', 'Check your connection and try again.', '<button class="btn btn-volt" onclick="start()">Try again</button>');
+  }
+  if (info.state === 'used_by_you' && mine) { try { await LF.trainer.clearInvite(); } catch (e) {} return say('You’re connected', 'You train with ' + mine.business_name + '. You can change what you share, or leave, in Profile.'); }
+  if (info.state === 'used_by_you') return problem('used');
+  if (info.state !== 'ok') return problem(PROBLEM[info.state] ? info.state : 'missing');
+  if (mine) return problem('has_trainer');
+  ask(info.business_name, user);
+}
+
+function ask(name, user) {
+  title.textContent = 'Train with ' + name;
+  const about = `
+    <div class="jn-label">If you join, ${esc(name)} can see</div>
+    <ul class="jn-list">
+      <li>Your name</li>
+      <li>All your logged workouts, past ones too, with your notes</li>
+      <li>The names of the programs you’re following now</li>
+      <li class="no">Not your email, birth date, goals or voice logs</li>
+    </ul>`;
+  if (!user) {
+    card.innerHTML = about + `
+      <p>You choose whether to join after you sign in. You can leave at any time.</p>
+      <a class="btn btn-volt" href="signup.html?i=${code}">Create a free account</a>
+      <a class="btn btn-outline" href="login.html?i=${code}">I already have an account</a>`;
+    return;
+  }
+  card.innerHTML = about + `
+    <label class="jn-share"><input type="checkbox" id="jn-share"><span>Also share my body weight and measurements<small>Optional. You can change this in Profile.</small></span></label>
+    <div class="jn-err" id="jn-err" role="alert" style="display:none;"></div>
+    <button class="btn btn-volt" id="jn-join" onclick="join()">Join</button>
+    <button class="btn btn-outline" id="jn-no" onclick="notNow()">Not now</button>
+    <div class="jn-who">You can leave at any time in Profile.<br>Signed in as ${esc(user.email)}. <button onclick="switchAccount()">Not you?</button></div>`;
+}
+
+async function join() {
+  const btn = document.getElementById('jn-join'), err = document.getElementById('jn-err');
+  btn.disabled = true; btn.textContent = 'Joining…'; err.style.display = 'none';
+  let r;
+  try { r = await LF.trainer.call('accept_trainer_invite', { p_code: code, p_share_measurements: document.getElementById('jn-share').checked }); }
+  catch (e) { btn.disabled = false; btn.textContent = 'Join'; err.textContent = 'That didn’t go through. Check your connection and try again.'; err.style.display = 'block'; return; }
+  if (!r.ok) return problem(PROBLEM[r.reason] ? r.reason : 'missing');
+  try { await LF.trainer.clearInvite(); } catch (e) {}
+  say('You’re connected', r.business_name + ' can now see your workouts. You can change what you share, or leave, in Profile.');
+}
+async function notNow() { try { await LF.trainer.clearInvite(); } catch (e) {} location.href = 'index.html'; }
+async function switchAccount() { await LF.auth.signOut(); start(); }
+start();
+</script>
+</body>
+</html>

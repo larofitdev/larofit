@@ -8,7 +8,7 @@
 <title>LaroFit — Admin</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="larofit.css?v=152">
+<link rel="stylesheet" href="larofit.css?v=153">
 <style>
 body { background: var(--bg); color: var(--text); font-family: var(--font-body); margin: 0; }
 .adm { max-width: 980px; margin: 0 auto; padding: calc(18px + env(safe-area-inset-top, 0px)) var(--page-pad) calc(48px + env(safe-area-inset-bottom, 0px)); }
@@ -38,6 +38,7 @@ tr.total td { font-weight: 700; background: var(--bg-card2); }
 .row-meta { color: var(--text-3); font-size: 12px; word-break: break-word; }
 button.row { display: block; width: 100%; text-align: left; background: none; border-left: none; border-right: none; border-top: none; font-family: inherit; color: inherit; cursor: pointer; min-height: 44px; }
 button.row:active { background: var(--bg-card2); }
+.adm-input { display: block; width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 12px; margin-bottom: 8px; font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--border-md); border-radius: var(--radius-sm); }
 .trainer { display: flex; gap: 12px; }
 .trainer > a { flex: none; }
 .trainer img { width: 64px; height: 64px; object-fit: contain; border: 0.5px solid var(--border); border-radius: 12px; display: block; }
@@ -72,9 +73,9 @@ button.row:active { background: var(--bg-card2); }
 <div class="lf-toast" id="toast" aria-live="polite"></div>
 
 <script src="supabase.min.js"></script>
-<script src="supabase-client.js?v=152"></script>
+<script src="supabase-client.js?v=153"></script>
 <script>
-const ADMIN_URL = 'https://sdaswuokokoxgsuwfjpg.supabase.co/functions/v1/admin-stats';
+const ADMIN_URL = SUPABASE_URL + '/functions/v1/admin-stats';
 
 // Rough cost of one request, in US dollars. These are estimates from the providers'
 // list prices and typical request sizes, not billed amounts: check the providers' own
@@ -142,6 +143,19 @@ function render(d) {
       <div class="tile"><div class="tile-num">${money(cost(today))}</div><div class="tile-label">Estimated cost</div></div>
     </div>
 
+    <h2>Trainer accounts</h2>
+    <div class="card">${(d.trainerAccounts || []).map(t => `
+      <div class="row trainer" style="align-items:center;"><div style="flex:1;min-width:0;"><div class="row-msg">${esc(t.business_name)}${t.active ? '' : ' (off)'}</div>
+      <div class="row-meta">${esc(t.email)} · ${t.clients} client${t.clients === 1 ? '' : 's'}</div></div>
+      <button class="btn btn-outline btn-sm" onclick="setTrainer(this, '${esc(t.user_id)}', ${!t.active})">Switch ${t.active ? 'off' : 'on'}</button></div>`).join('')}
+      <form class="row" onsubmit="addTrainer(event)">
+        <div class="row-msg" style="margin-bottom:8px;">Make someone a trainer</div>
+        <input class="adm-input" id="tr-email" type="email" required placeholder="Email they sign in with" autocapitalize="none" autocomplete="off" aria-label="Email they sign in with">
+        <input class="adm-input" id="tr-business" required maxlength="80" placeholder="Business name clients will see" autocomplete="off" aria-label="Business name clients will see">
+        <button class="btn btn-volt btn-sm" id="tr-add">Make trainer</button>
+      </form></div>
+    <p class="adm-note">Switching a trainer off stops them seeing any client straight away. Their clients keep everything.</p>
+
     <h2>Trainers interested${(d.trainers || []).length ? ' (' + d.trainers.length + ')' : ''}</h2>
     <div class="card">${(d.trainers || []).length ? d.trainers.map(t => `
       <div class="row trainer">${t.logo ? `<a href="${esc(t.logo)}" target="_blank" rel="noopener"><img src="${esc(t.logo)}" alt="Logo sent by ${esc(t.business || t.name)}"></a>` : ''}
@@ -175,6 +189,19 @@ function render(d) {
       <div class="row-msg">${esc(l.reason || 'voice log')}</div><div class="row-meta">${esc(l.email)}</div></button>`).join('') : '<div class="empty">No voice logs yet.</div>'}</div>
     <p class="adm-note">Tap a voice log to read it.</p>`;
 }
+
+async function trainerChange(btn, body, done) {
+  btn.disabled = true;
+  let r; try { r = await call(body); } catch (e) { r = { status: 0 }; }
+  btn.disabled = false;
+  if (r.status !== 200) { LF.toast((r.data && r.data.error) || 'Could not save that'); return; }
+  LF.toast(done); load();
+}
+function addTrainer(ev) {
+  ev.preventDefault();
+  trainerChange(document.getElementById('tr-add'), { makeTrainer: { email: document.getElementById('tr-email').value.trim(), business: document.getElementById('tr-business').value.trim() } }, 'Trainer added');
+}
+function setTrainer(btn, id, active) { trainerChange(btn, { setTrainer: { id, active } }, active ? 'Trainer switched on' : 'Trainer switched off'); }
 
 let currentLog = '';
 async function openLog(id) {

@@ -9,7 +9,7 @@
 <title>LaroFit — Sign In</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="larofit.css?v=152">
+<link rel="stylesheet" href="larofit.css?v=153">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.49.0/dist/tabler-icons.min.css">
 <style>
 html, body {
@@ -181,7 +181,7 @@ input { font-size: 16px !important; }
 </style>
 </head>
 <body>
-<script src="supabase-client.js?v=152"></script>
+<script src="supabase-client.js?v=153"></script>
 
 <div class="li-wrap">
 
@@ -315,8 +315,15 @@ async function handleLogin() {
     onboarded: true,
   }));
 
-  window.location.href = 'index.html';
+  window.location.href = afterSignIn();
 }
+
+// Came from a trainer's invite: back to it. Otherwise Home.
+function afterSignIn() {
+  const code = LF.trainer.inviteFromUrl();
+  return code ? LF.trainer.joinUrl(code) : 'index.html';
+}
+if (LF.trainer.inviteFromUrl()) document.querySelector('.li-signup a[href="signup.html"]').href = 'signup.html?i=' + LF.trainer.inviteFromUrl();
 
 // ── RESET PASSWORD ────────────────────────────────────────────
 async function handleReset() {
@@ -376,7 +383,7 @@ if (new URLSearchParams(window.location.search).get('reset') === '1') {
 // ── REDIRECT IF ALREADY LOGGED IN ────────────────────────────
 LF.ready().then(async () => {
   const session = await LF.auth.session();
-  if (session) window.location.href = 'index.html';
+  if (session) window.location.href = afterSignIn();
 });
 </script>
 </body>

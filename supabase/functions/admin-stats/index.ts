@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
     const email = (userData.user.email || "").toLowerCase();
     if (!allowed.length || !allowed.includes(email)) return json({ error: "Not available" }, 403);
 
-    let body: { voiceLog?: string } = {};
+    let body: { voiceLog?: string; makeTrainer?: { email?: string; business?: string }; setTrainer?: { id?: string; active?: boolean } } = {};
     try { body = await req.json(); } catch { /* no body */ }
 
     // One voice log in full, when asked for by id
@@ -47,6 +47,29 @@ Deno.serve(async (req) => {
       const { data, error } = await admin.from("voice_logs").select("id, user_id, created_at, build, reason, log").eq("id", body.voiceLog).single();
       if (error) return json({ error: error.message }, 404);
       return json({ voiceLog: data });
+    }
+
+    // Make an existing account a trainer, or switch one on or off
+    if (body.makeTrainer) {
+      const wanted = String(body.makeTrainer.email || "").trim().toLowerCase();
+      const business = String(body.makeTrainer.business || "").trim();
+      if (!wanted || !business || business.length > 80) return json({ error: "Enter an email and a business name" }, 400);
+      let id = "";
+      for (let page = 1; page <= 20 && !id; page++) {
+        const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+        if (error) return json({ error: "Could not look up accounts: " + error.message }, 500);
+        id = data.users.find((u) => (u.email || "").toLowerCase() === wanted)?.id || "";
+        if (data.users.length < 1000) break;
+      }
+      if (!id) return json({ error: "No account uses that email yet" }, 404);
+      const { error } = await admin.from("trainers").upsert({ user_id: id, business_name: business, active: true });
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true });
+    }
+    if (body.setTrainer) {
+      const { error } = await admin.from("trainers").update({ active: body.setTrainer.active === true }).eq("user_id", String(body.setTrainer.id || ""));
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true });
     }
 
     const now = new Date();
@@ -63,14 +86,16 @@ Deno.serve(async (req) => {
     }
     const emailOf = new Map(users.map((u) => [u.id, u.email || ""]));
 
-    const [workouts, usage, errors, logs, trainers] = await Promise.all([
+    const [workouts, usage, errors, logs, trainers, accounts, clientLinks] = await Promise.all([
       admin.from("workout_history").select("user_id, workout_date, duration_min").gte("workout_date", d14).order("workout_date"),
       admin.from("ai_usage").select("user_id, day, kind, count").gte("day", d14).order("day"),
       admin.from("client_errors").select("id, user_id, created_at, page, kind, message, build, device").order("created_at", { ascending: false }).limit(30),
       admin.from("voice_logs").select("id, user_id, created_at, build, reason").order("created_at", { ascending: false }).limit(30),
       admin.from("trainer_interest").select("*").order("created_at", { ascending: false }).limit(100),
+      admin.from("trainers").select("user_id, business_name, active").order("created_at", { ascending: false }),
+      admin.from("trainer_clients").select("trainer_id").is("ended_at", null),
     ]);
-    for (const r of [workouts, usage, errors, logs, trainers]) if (r.error) return json({ error: r.error.message }, 500);
+    for (const r of [workouts, usage, errors, logs, trainers, accounts, clientLinks]) if (r.error) return json({ error: r.error.message }, 500);
 
     // Logos are private files: each gets a link that works for an hour
     const paths = (trainers.data || []).map((t) => t.logo_path).filter(Boolean);
@@ -105,6 +130,7 @@ Deno.serve(async (req) => {
       },
       perDay,
       trainers: (trainers.data || []).map((t) => ({ ...t, logo: linkOf.get(t.logo_path) || "" })),
+      trainerAccounts: (accounts.data || []).map((t) => ({ ...t, email: emailOf.get(t.user_id) || "", clients: (clientLinks.data || []).filter((c) => c.trainer_id === t.user_id).length })),
       errors: (errors.data || []).map((e) => ({ ...e, email: emailOf.get(e.user_id) || "" })),
       voiceLogs: (logs.data || []).map((l) => ({ ...l, email: emailOf.get(l.user_id) || "" })),
     });

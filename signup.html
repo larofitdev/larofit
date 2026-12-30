@@ -9,7 +9,7 @@
 <title>LaroFit — Create Account</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="larofit.css?v=152">
+<link rel="stylesheet" href="larofit.css?v=153">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.49.0/dist/tabler-icons.min.css">
 <style>
 html, body {
@@ -223,7 +223,7 @@ input, select { font-size: 16px !important; }
 </style>
 </head>
 <body>
-<script src="supabase-client.js?v=152"></script>
+<script src="supabase-client.js?v=153"></script>
 
 <div class="su-wrap">
 
@@ -377,7 +377,8 @@ async function handleSignup() {
   btn.classList.add('loading');
 
   await LF.ready();
-  const { data, error } = await LF.auth.signUp(email, pass, name, { terms_accepted_at: new Date().toISOString(), terms_version: LF.terms.version });
+  const invite = LF.trainer.inviteFromUrl();   // from a trainer's invite link: kept with the account until it's answered
+  const { data, error } = await LF.auth.signUp(email, pass, name, { terms_accepted_at: new Date().toISOString(), terms_version: LF.terms.version, ...(invite ? { invite } : {}) });
 
   btn.disabled = false;
   btn.classList.remove('loading');
@@ -410,7 +411,7 @@ async function handleSignup() {
     return;
   }
 
-  window.location.href = 'index.html';
+  window.location.href = invite ? LF.trainer.joinUrl(invite) : 'index.html';
 }
 
 function showError(msg) {
@@ -419,10 +420,12 @@ function showError(msg) {
   el.style.display = 'block';
 }
 
+if (LF.trainer.inviteFromUrl()) document.querySelector('.su-signin a').href = 'login.html?i=' + LF.trainer.inviteFromUrl();
+
 // ── REDIRECT IF ALREADY LOGGED IN ────────────────────────────
 LF.ready().then(async () => {
   const session = await LF.auth.session();
-  if (session) window.location.href = 'index.html';
+  if (session) window.location.href = LF.trainer.inviteFromUrl() ? LF.trainer.joinUrl(LF.trainer.inviteFromUrl()) : 'index.html';
 });
 </script>
 </body>

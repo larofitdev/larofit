@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.49.0/dist/tabler-icons.min.css">
-<link rel="stylesheet" href="larofit.css?v=152">
+<link rel="stylesheet" href="larofit.css?v=153">
 <style>
 /* ── PREVENT iOS DOUBLE-TAP ZOOM ── */
 button, a { touch-action: manipulation; }
@@ -178,8 +178,8 @@ body { display: flex; flex-direction: column; background: var(--bg); padding-bot
 
 <div class="aib-toast" id="toast" role="status"></div>
 
-<script src="supabase-client.js?v=152"></script>
-<script src="larofit-exercises.js?v=152"></script>
+<script src="supabase-client.js?v=153"></script>
+<script src="larofit-exercises.js?v=153"></script>
 <script>
 LF.ready().then(() => LF.guard());
 
@@ -188,7 +188,7 @@ LF.ready().then(() => LF.guard());
    words; the coach builds it from the exercise library.
    ============================================================ */
 
-const SUPABASE_AI_URL = 'https://sdaswuokokoxgsuwfjpg.supabase.co/functions/v1/ai-coach';
+const SUPABASE_AI_URL = SUPABASE_URL + '/functions/v1/ai-coach';
 // SUPABASE_ANON_KEY declared in supabase-client.js
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="robots" content="noindex">
+<title>LaroFit — My clients</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="larofit.css?v=153">
+<style>
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-body); }
+.tr { max-width: 720px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top, 0px)) var(--page-pad) calc(40px + env(safe-area-inset-bottom, 0px)); }
+.tr-back { background: none; border: none; padding: 0; font: inherit; color: var(--text-2); font-size: 14px; font-weight: 600; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; }
+.tr h1 { font-family: var(--font-display); font-weight: 400; font-size: 34px; letter-spacing: 1px; line-height: 1.05; margin: 0 0 14px; overflow-wrap: anywhere; }
+.tr h2 { font-size: 13px; color: var(--text-2); margin: 22px 0 8px; font-weight: 700; }
+.tr p { font-size: 14px; line-height: 1.5; color: var(--text-2); margin: 0 0 12px; }
+.tr .btn { min-height: 48px; }
+.box { background: var(--bg-card); border: 0.5px solid var(--border-md); border-radius: var(--radius); overflow: hidden; }
+.box.pad { padding: 14px; }
+.box + .box { margin-top: 8px; }
+.cl { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 10px 14px; text-align: left; background: none; border: none; border-bottom: 0.5px solid var(--border); font: inherit; color: inherit; cursor: pointer; }
+.cl:last-child { border-bottom: none; }
+.cl > span:first-child { flex: 1; min-width: 0; }
+.cl b, summary b { display: block; font-size: 15px; overflow-wrap: anywhere; }
+.cl small, summary small { display: block; font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.link { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; background: var(--bg); border-radius: var(--radius-sm); padding: 10px; margin-bottom: 10px; user-select: all; -webkit-user-select: all; }
+.two { display: flex; gap: 8px; } .two .btn { flex: 1; }
+summary { padding: 12px 14px; cursor: pointer; min-height: 44px; box-sizing: border-box; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+.ex { padding: 8px 14px; border-top: 0.5px solid var(--border); font-size: 14px; }
+.ex div { color: var(--text-2); font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.ex i { display: block; font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<script src="supabase-client.js?v=153"></script>
+<main class="tr" id="tr" aria-live="polite"><p>Loading…</p></main>
+<script>
+const tr = document.getElementById('tr');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const day = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+const n = x => String(Math.round((Number(x) || 0) * 100) / 100);
+const PROFILE = '<a class="tr-back" href="profile.html">‹ Profile</a>';
+let account = null, clients = [];
+
+function setLabel(s, units) {
+  const w = +s.weight || 0, r = +s.reps || 0, h = +s.holdTime || 0, d = +s.duration || 0, dist = +s.distance || 0, sp = +s.speed || 0;
+  if (w && r) return n(w) + ' ' + units + ' × ' + r + (h ? ' · ' + h + 's' : '');
+  if (r && h) return r + ' × ' + h + 's hold';
+  if (h) return h + 's hold';
+  if (d) return n(d) + ' min' + (sp ? ' at ' + n(sp) + ' mph' : '') + (dist ? ' · ' + n(dist) + ' mi' : '');
+  if (dist) return n(dist) + ' mi';
+  return r ? r + ' reps' : w ? n(w) + ' ' + units : '—';
+}
+
+async function load() {
+  try {
+    await LF.ready();
+    if (!(await LF.guard())) return;
+    account = await LF.trainer.call('my_trainer_account');
+    if (!account || !account.active) { tr.innerHTML = PROFILE + '<h1>My clients</h1><p>This page is for trainers. Your account isn’t set up as one.</p>'; return; }
+    clients = await LF.trainer.call('my_clients') || [];
+  } catch (e) { tr.innerHTML = PROFILE + '<p>Could not load your clients. Check your connection.</p><button class="btn btn-volt btn-full" onclick="load()">Try again</button>'; return; }
+  list();
+}
+
+function list() {
+  tr.innerHTML = PROFILE + `<h1>${esc(account.business_name)}</h1>
+    <div id="invite"><button class="btn btn-volt btn-full" id="inv-btn" onclick="invite()">Invite a client</button></div>
+    <h2>Clients (${clients.length})</h2>
+    ${clients.length ? '<div class="box">' + clients.map((c, i) => `<button class="cl" onclick="openClient(${i})"><span><b>${esc(c.name)}</b><small>${c.last_workout ? 'Last workout ' + esc(day(c.last_workout)) + ' · ' + c.workouts + ' in total' : 'No workouts yet'}</small></span><span aria-hidden="true">›</span></button>`).join('') + '</div>'
+      : '<p>No clients yet. Make an invite link and send it to someone you train.</p>'}`;
+  window.scrollTo(0, 0);
+}
+
+async function invite() {
+  const btn = document.getElementById('inv-btn');
+  btn.disabled = true; btn.textContent = 'Making a link…';
+  let r;
+  try { r = await LF.trainer.call('create_trainer_invite'); } catch (e) { r = { ok: false }; }
+  if (!r.ok) { btn.disabled = false; btn.textContent = 'Invite a client'; LF.toast(r.reason === 'too_many' ? 'You have 100 unused invites' : 'Could not make a link'); return; }
+  const url = new URL(LF.trainer.joinUrl(r.code), location.href).href;
+  document.getElementById('invite').innerHTML = `<div class="box pad">
+    <p>Send this to one client. It works once, until ${esc(new Date(r.expires_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric' }))}.</p>
+    <div class="link" id="inv-link">${esc(url)}</div>
+    <div class="two">${navigator.share ? '<button class="btn btn-volt" onclick="shareLink()">Share</button>' : ''}<button class="btn btn-outline" onclick="copyLink()">Copy</button></div>
+    <button class="tr-back" onclick="list()">Done</button></div>`;
+}
+const linkText = () => document.getElementById('inv-link').textContent;
+async function copyLink() { try { await navigator.clipboard.writeText(linkText()); LF.toast('Link copied'); } catch (e) { LF.toast('Hold the link to copy it'); } }
+async function shareLink() { try { await navigator.share({ title: account.business_name, text: 'Join me on LaroFit', url: linkText() }); } catch (e) { if (e.name !== 'AbortError') copyLink(); } }
+
+async function openClient(i) {
+  const c = clients[i], BACK = '<button class="tr-back" onclick="load()">‹ Clients</button>';
+  tr.innerHTML = BACK + `<h1>${esc(c.name)}</h1><p>Loading…</p>`; window.scrollTo(0, 0);
+  let w, p, m;
+  try {
+    const sb = await LF.ready();
+    [w, p, m] = await Promise.all([
+      sb.from('workout_history').select('workout_date, name, duration_min, session_data').eq('user_id', c.client_id).order('workout_date', { ascending: false }).limit(30),
+      sb.rpc('client_programs', { p_client: c.client_id }),
+      c.share_measurements ? sb.from('measurements').select('entry_date, weight_lbs, body_fat_pct, waist_in').eq('user_id', c.client_id).order('entry_date', { ascending: false }).limit(5) : { data: [] },
+    ]);
+    if (w.error || p.error || m.error) throw new Error('read');
+  } catch (e) { tr.innerHTML = BACK + `<h1>${esc(c.name)}</h1><p>Could not load this client. Check your connection.</p>`; return; }
+  tr.innerHTML = BACK + `<h1>${esc(c.name)}</h1>
+    <p>Following now: <strong>${p.data.length ? p.data.map(x => esc(x.name)).join(', ') : 'no program'}</strong></p>
+    <h2>Workouts${w.data.length === 30 ? ' (latest 30)' : ''}</h2>
+    ${w.data.length ? w.data.map(x => `<details class="box"><summary><b>${esc(x.name || 'Workout')}</b><small>${esc(day(x.workout_date))}${x.duration_min ? ' · ' + x.duration_min + ' min' : ''}</small></summary>
+      ${((x.session_data || {}).exercises || []).map(e => `<div class="ex"><b>${esc(e.name)}</b><div>${(e.sets || []).map(s => esc(setLabel(s, c.units))).join('<br>') || 'No sets logged'}</div>${e.note ? '<i>' + esc(e.note) + '</i>' : ''}</div>`).join('')}</details>`).join('') : '<p>No workouts logged yet.</p>'}
+    <h2>Measurements</h2>
+    ${!c.share_measurements ? '<p>Not shared. Your client can switch this on in Profile.</p>' : m.data.length ? '<div class="box">' + m.data.map(x => `<div class="ex"><b>${esc(day(x.entry_date))}</b><div>${[x.weight_lbs && n(x.weight_lbs) + ' ' + c.units, x.body_fat_pct && n(x.body_fat_pct) + '% body fat', x.waist_in && 'waist ' + n(x.waist_in)].filter(Boolean).map(esc).join(' · ') || 'Logged'}</div></div>`).join('') + '</div>' : '<p>Nothing logged yet.</p>'}
+    <h2>Stop training this client</h2>
+    <p>You lose access to their workouts. They keep their account and everything in it.</p>
+    <button class="btn btn-outline btn-full" onclick="endClient(this, ${i})">End with ${esc(c.name)}</button>`;
+}
+let endArmed = null;
+async function endClient(btn, i) {
+  if (!endArmed) { const was = btn.textContent; btn.textContent = 'Tap again to end'; endArmed = setTimeout(() => { endArmed = null; btn.textContent = was; }, 4000); return; }
+  clearTimeout(endArmed); endArmed = null; btn.disabled = true;
+  try { await LF.trainer.call('end_client', { p_client: clients[i].client_id }); await load(); } catch (e) { btn.disabled = false; LF.toast('Not changed. Check your connection.'); }
+}
+load();
+</script>
+</body>
+</html>
