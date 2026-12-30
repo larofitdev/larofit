@@ -6,6 +6,11 @@
 <meta name="theme-color" content="#1a1a1a">
 <title>LaroFit | Log your sets out loud</title>
 <meta name="description" content="LaroFit is a workout tracker you can talk to. Say your weight and reps, or tap them in. Free while we're building it.">
+<script>
+// Added to the home screen from this page: open the app, not the public page
+if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) location.replace('index.html');
+</script>
+<link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">

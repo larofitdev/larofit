@@ -1,4 +1,4 @@
-const CACHE_NAME = 'larofit-v149';
+const CACHE_NAME = 'larofit-v150';
 
 const STATIC_ASSETS = [
   '/index.html',
@@ -12,13 +12,15 @@ const STATIC_ASSETS = [
   '/signup.html',
   '/onboarding.html',
   '/login.html',
+  '/welcome.html',
+  '/welcome-app.webp',
   '/privacy.html',
   '/terms.html',
   '/disclaimer.html',
-  '/larofit.css?v=149',
-  '/larofit-nav.js?v=149',
-  '/larofit-exercises.js?v=149',
-  '/supabase-client.js?v=149',
+  '/larofit.css?v=150',
+  '/larofit-nav.js?v=150',
+  '/larofit-exercises.js?v=150',
+  '/supabase-client.js?v=150',
   '/supabase.min.js',
   '/manifest.json',
   '/sw.js',

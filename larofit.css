@@ -668,6 +668,11 @@ input, select, textarea {
     grid-template-rows: 100vh;
   }
 
+  /* The two columns above are for the side menu. Pages without it (sign in, sign up,
+     email verified, legal, not found) were squeezed into the narrow menu column. */
+  body:not(:has(.lf-nav)) { display: block; }
+  .li-wrap, .su-wrap, .vf-wrap { max-width: 480px; margin: 0 auto; }
+
   /* Switch nav to sidebar */
   .lf-nav {
     position: sticky;
