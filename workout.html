@@ -9,7 +9,7 @@
 <title>LaroFit — Workout</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="larofit.css?v=148">
+<link rel="stylesheet" href="larofit.css?v=149">
 <style>
 /* ── PREVENT iOS ZOOM ON INPUT FOCUS ── */
 input[type="number"], input[type="text"], select, textarea { font-size: 16px !important; }
@@ -761,10 +761,10 @@ body.rest-open { overflow: hidden; position: fixed; width: 100%; }
 </head>
 <body>
 
-<script src="supabase-client.js?v=148"></script>
-<script src="larofit-exercises.js?v=148"></script>
+<script src="supabase-client.js?v=149"></script>
+<script src="larofit-exercises.js?v=149"></script>
 <script>window.LF_PAGE = 'workout';</script>
-<script src="larofit-nav.js?v=148"></script>
+<script src="larofit-nav.js?v=149"></script>
 
 <main class="lf-main-desktop" id="main">
 
@@ -1742,7 +1742,7 @@ function beginWorkout(mode) {
   const start = () => { if (_startFree) startFreeForm(); else buildExerciseList(_prestartExercises, _prestartName); };
   // The workout itself appears once the mic is open; until then, not the page with the Start button on it
   if (workoutMode === 'voice') { show('starting-state'); updateVoiceHUD('Getting the microphone ready…'); }
-  if (workoutMode === 'voice') voicePrimeSpeech().then(voiceHoldMic).then(() => {
+  if (workoutMode === 'voice') voicePrimeSpeech().then(voiceHoldMic).then(voiceCheckStart).then(() => {
     start();
     if (voiceOnPhoneMic) speakText('Heads up. I am listening through the phone microphone, not your earbuds, so I may pick up the room.');
   });
@@ -3888,7 +3888,7 @@ const voiceVad = { floor: 0.005, inSpeech: false, hot: 0, quietMs: 0, pre: [], s
 
 // Rolling record of what the mic and speech did, for diagnosing voice problems
 let voiceLog = [];
-const VOICE_BUILD = 125;
+const VOICE_BUILD = 126;
 // The whole workout is kept (an hour and a half is about 1,500 lines). The same line over and
 // over (the audio engine retried every 5 seconds while stuck) is written once with a count,
 // so it can't push the start of the workout out of the log.
@@ -4231,6 +4231,27 @@ function voiceRebuildAudio(why) {
   voiceEnsureCtx();
   if (voiceCtx.state !== 'running') voiceCtx.resume().catch(() => {});
   return voiceHoldMic().then(startListening);
+}
+
+// Now and then a workout started on an audio engine that said it was running but carried no
+// sound either way: the coach's first line was never heard, and it took the health check about
+// 12 seconds to put right (seen in October and on 2026-12-30). So before the first line, see
+// that sound is arriving from the mic. If none does within a second, start a new engine.
+// The workout then starts whatever happened: the health check still watches over it.
+async function voiceCheckStart() {
+  const arriving = async ms => {
+    voiceVad.blocks = 0;
+    for (let waited = 0; waited < ms; waited += 100) {
+      await new Promise(r => setTimeout(r, 100));
+      if (voiceVad.blocks) return true;
+    }
+    return false;
+  };
+  if (workoutMode !== 'voice' || !voiceMicStream || await arriving(1000)) return;
+  if (workoutMode !== 'voice' || !voiceMicStream) return;   // left, or the mic was closed, meanwhile
+  await voiceRebuildAudio('no sound at the start');
+  pauseListening();   // nothing to listen for until the first line has been said
+  if (voiceMicStream) voiceDbg(await arriving(1500) ? 'sound is arriving now' : 'still no sound at the start');
 }
 
 // How many health checks in a row have found the mic or the audio engine not working
