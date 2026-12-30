@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1a1a1a">
+<title>LaroFit | Log your sets out loud</title>
+<meta name="description" content="LaroFit is a workout tracker you can talk to. Say your weight and reps, or tap them in. Free while we're building it.">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap">
+<style>
+/* The public front page. It has its own styles and does not load larofit.css,
+   because that file sets up the app's side menu on wide screens. */
+:root { --dark:#1a1a1a; --cream:#f5f5f0; --volt:#c6f135; --ink:#1a1a1a; --soft:#555; --pale:#c9c9c4; }
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--cream); color: var(--ink); font: 16px/1.5 'DM Sans', system-ui, sans-serif; }
+a { color: inherit; }
+h1, h2 { font-family: 'Bebas Neue', Impact, sans-serif; font-weight: 400; line-height: 1; letter-spacing: 0.5px; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(52px, 16vw, 92px); }
+h2 { font-size: clamp(34px, 9vw, 48px); }
+p { margin: 0; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-left)); }
+.dark { background: var(--dark); color: #fff; }
+
+header { position: sticky; top: 0; z-index: 10; padding-top: env(safe-area-inset-top); }
+header .wrap { display: flex; justify-content: space-between; align-items: center; height: 52px; }
+.logo { font: 26px/1 'Bebas Neue', Impact, sans-serif; letter-spacing: 3px; text-decoration: none; }
+.logo span, .signin { color: var(--volt); }
+.signin { font-weight: 700; text-decoration: none; padding: 12px 0 12px 20px; }
+
+.btn { display: block; width: 100%; padding: 15px 20px; border: 0; border-radius: 14px; background: var(--volt); color: var(--ink);
+       font: 700 17px/1.2 'DM Sans', system-ui, sans-serif; text-align: center; text-decoration: none; cursor: pointer; touch-action: manipulation; }
+.btn:active { opacity: 0.85; }
+:focus-visible { outline: 3px solid var(--volt); outline-offset: 2px; }
+.light :focus-visible { outline-color: var(--ink); }
+
+.hero { padding: 20px 0 0; overflow: hidden; }
+.hero p { color: var(--pale); font-size: 18px; margin: 12px 0 20px; }
+.hero .note { font-size: 14px; margin: 12px 0 0; text-align: center; }
+.shot { display: block; width: 100%; max-width: 360px; height: auto; margin: 28px auto 0; border-radius: 22px 22px 0 0; }
+
+section { padding: 40px 0; }
+ol, ul { list-style: none; margin: 18px 0 0; padding: 0; }
+ol { display: grid; gap: 10px; counter-reset: step; }
+ol li { counter-increment: step; display: flex; gap: 14px; align-items: center; background: #fff; border-radius: 14px; padding: 14px 16px; }
+ol li::before { content: counter(step); flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--volt); font-weight: 700; display: grid; place-items: center; }
+.get { padding-top: 0; }
+.get li { padding: 12px 0; border-top: 1px solid rgba(0,0,0,0.12); }
+.get b { display: block; }
+.get span { color: var(--soft); }
+
+.trainers p { color: var(--pale); margin: 12px 0 0; }
+form { display: grid; gap: 12px; margin-top: 22px; }
+label { font-size: 14px; font-weight: 500; }
+input, select { display: block; width: 100%; height: 48px; margin-top: 4px; padding: 0 14px; border: 0; border-radius: 10px; background: #fff; color: var(--ink);
+                font: 16px 'DM Sans', system-ui, sans-serif; }
+form .btn { margin-top: 6px; }
+#form-msg { min-height: 24px; margin: 0; color: var(--volt); font-weight: 500; }
+
+.about p { margin-top: 12px; }
+.about .mail { font-weight: 700; display: inline-block; padding: 10px 0; }
+footer { border-top: 1px solid rgba(0,0,0,0.12); padding: 16px 0 calc(24px + env(safe-area-inset-bottom)); font-size: 14px; color: var(--soft); }
+footer nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
+footer nav a { padding: 10px 0; }
+
+@media (min-width: 800px) {
+  .hero .wrap, .trainers .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
+  .hero { padding-top: 40px; }
+  .shot { margin-top: 0; max-width: 400px; }
+  section { padding: 72px 0; }
+  .get { padding-top: 0; }
+  ol { grid-template-columns: repeat(3, 1fr); }
+  .get ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; }
+  form { margin-top: 0; }
+  .about p { max-width: 640px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<header class="dark">
+  <div class="wrap">
+    <a class="logo" href="#top" aria-label="LaroFit">LARO<span>FIT</span></a>
+    <a class="signin" href="login.html">Sign in</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <div class="hero dark">
+    <div class="wrap">
+      <div>
+        <h1>Log your sets out loud</h1>
+        <p>Log manually or by voice. Say your weight and reps, or tap them in.</p>
+        <a class="btn" href="signup.html">Start free</a>
+        <p class="note">Free while we’re building it. No app store needed.</p>
+      </div>
+      <img class="shot" src="welcome-app.webp" width="780" height="928"
+           alt="LaroFit during a bench press workout: the first set is logged by voice as 8 reps at 135 pounds, with a button to log the next set by hand.">
+    </div>
+  </div>
+
+  <section class="light">
+    <div class="wrap">
+      <h2>How it works</h2>
+      <ol>
+        <li>You say “135 for 8,” or tap it in.</li>
+        <li>LaroFit logs the set. In a voice workout, the coach reads it back.</li>
+        <li>Next time, it suggests your weight.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="get light">
+    <div class="wrap">
+      <h2>What you get</h2>
+      <ul>
+        <li><b>728 exercises</b> <span>580 of them with video. You can add your own too.</span></li>
+        <li><b>Your workouts, your way</b> <span>Build them yourself, or let AI draft one for you.</span></li>
+        <li><b>Your progress</b> <span>Records, history and body measurements in one place.</span></li>
+        <li><b>Works with a bad signal</b> <span>Tap your sets in and they sync later. Voice needs a connection.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="trainers dark" id="trainers">
+    <div class="wrap">
+      <div>
+        <h2>Trainers: your name on the app</h2>
+        <p>We’re building a version of LaroFit that carries your name and logo. Your clients log manually or by voice, and you see their sets.</p>
+        <p>It isn’t for sale yet. Leave your details and we’ll tell you when it’s ready.</p>
+      </div>
+      <form id="trainer-form" novalidate>
+        <label>Your name <input id="t-name" name="name" autocomplete="name" maxlength="100"></label>
+        <label>Email <input id="t-email" name="email" type="email" autocomplete="email" autocapitalize="none" maxlength="200"></label>
+        <label>Business name <input id="t-business" name="business" autocomplete="organization" maxlength="150"></label>
+        <label>How many clients?
+          <select id="t-clients" name="clients">
+            <option value="">Choose one</option>
+            <option>Just starting</option>
+            <option>1 to 10</option>
+            <option>11 to 30</option>
+            <option>31 to 100</option>
+            <option>More than 100</option>
+          </select>
+        </label>
+        <button class="btn" type="submit">Tell me when it’s ready</button>
+        <p id="form-msg" role="status"></p>
+      </form>
+    </div>
+  </section>
+
+  <section class="about light">
+    <div class="wrap">
+      <h2>Who we are</h2>
+      <p>LaroFit is made by LARO Fit LLC, a company in Arizona. Questions or ideas? Write to us.</p>
+      <a class="mail" href="mailto:support@larofit.com">support@larofit.com</a>
+    </div>
+  </section>
+
+</main>
+
+<footer class="light">
+  <div class="wrap">
+    <nav aria-label="Legal">
+      <a href="privacy.html">Privacy</a>
+      <a href="terms.html">Terms</a>
+      <a href="disclaimer.html">Health disclaimer</a>
+    </nav>
+    © 2026 LARO Fit LLC
+  </div>
+</footer>
+
+<script>
+// STEP 1 PREVIEW: the form checks what was typed but does not send or save anything yet.
+document.getElementById('trainer-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = document.getElementById('t-name'), email = document.getElementById('t-email');
+  const msg = document.getElementById('form-msg');
+  if (!name.value.trim()) { msg.textContent = 'Please add your name.'; name.focus(); return; }
+  if (!/^\S+@\S+\.\S+$/.test(email.value.trim())) { msg.textContent = 'Please check your email address.'; email.focus(); return; }
+  msg.textContent = 'Preview only: this form isn’t connected yet, so nothing was sent.';
+});
+</script>
+</body>
+</html>
