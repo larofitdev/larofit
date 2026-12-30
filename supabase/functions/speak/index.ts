@@ -1,5 +1,5 @@
 // LaroFit — speak Edge Function
-// Turns one short line of coaching text into natural-sounding speech (MP3).
+// Turns one short line of coaching text into natural-sounding speech (WAV).
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 // Kokoro on DeepInfra (OpenAI's gpt-4o-mini-tts, used before, shuts down on 2027-01-06)
@@ -24,6 +24,27 @@ async function oldVoice(text: string, voice: string): Promise<ArrayBuffer> {
   });
   if (!response.ok) throw new Error(`old voice failed (${response.status})`);
   return await response.arrayBuffer();
+}
+
+// Kokoro's sound is 24,000 samples a second, 16-bit, one channel. DeepInfra's MP3s were complete,
+// but the iPhone stopped playing lines of more than one sentence part-way ("Say your reps when
+// finished" was never heard, 2026-12-30). So the plain sound is asked for, and given a header here
+// that states its true length. It is larger to download: about 48 KB for each second of speech.
+const SAMPLE_RATE = 24000;
+function toWav(pcm: ArrayBuffer): ArrayBuffer {
+  const size = pcm.byteLength - pcm.byteLength % 2;   // whole 16-bit samples only
+  if (size < SAMPLE_RATE / 5) throw new Error(`speech came back empty (${pcm.byteLength} bytes)`);
+  const start = String.fromCharCode(...new Uint8Array(pcm, 0, 4));
+  if (/^(RIFF|ID3|OggS|fLaC|\{)/.test(start)) throw new Error("speech came back in another format: " + start);
+  const wav = new ArrayBuffer(44 + size), view = new DataView(wav);
+  const word = (at: number, s: string) => { for (let i = 0; i < s.length; i++) view.setUint8(at + i, s.charCodeAt(i)); };
+  word(0, "RIFF"); view.setUint32(4, 36 + size, true); word(8, "WAVE"); word(12, "fmt ");
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, SAMPLE_RATE, true); view.setUint32(28, SAMPLE_RATE * 2, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  word(36, "data"); view.setUint32(40, size, true);
+  new Uint8Array(wav, 44).set(new Uint8Array(pcm, 0, size));
+  return wav;
 }
 
 const MAX_TEXT_CHARS = 700;
@@ -127,7 +148,7 @@ serve(async (req) => {
           voice: VOICES[body.voice],
           input: text,
           speed: SPEED,
-          response_format: "mp3",   // the default is wav, which is far larger to download
+          response_format: "pcm",
         }),
         signal: abort.signal,
       });
@@ -136,7 +157,7 @@ serve(async (req) => {
         const detail = data?.error?.message || data?.detail;
         throw new Error(typeof detail === "string" ? detail : `Speech failed (${response.status})`);
       }
-      return await response.arrayBuffer();
+      return toWav(await response.arrayBuffer());
     };
 
     let hedged = false;
@@ -168,7 +189,7 @@ serve(async (req) => {
     return new Response(audio, {
       headers: {
         ...corsHeaders,
-        "Content-Type": "audio/mpeg",
+        "Content-Type": source === "openai" ? "audio/mpeg" : "audio/wav",
         "Access-Control-Expose-Headers": "X-Timing",
         "X-Timing": `setup=${tCounted - tStart};speech=${Date.now() - tCounted};hedged=${hedged ? 1 : 0};source=${source}`,
       },
