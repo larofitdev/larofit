@@ -81,6 +81,7 @@ const privacy = page('privacy.html', 'Privacy Policy',
     <tr><td><strong>Messages to the AI builder</strong></td><td>What you type when building a workout with AI or during setup.</td><td>To build the workout you asked for.</td></tr>
     <tr><td><strong>Usage counts</strong></td><td>How many AI, transcription and speech requests your account makes each day.</td><td>To enforce daily limits and control cost.</td></tr>
     <tr><td><strong>Device details and error reports</strong></td><td>The type of browser and device, recorded in voice diagnostic logs. If something in the app fails, a short report of what went wrong and on which page.</td><td>To find and fix faults, including ones that only happen on certain devices.</td></tr>
+    <tr><td><strong>Trainer interest form</strong></td><td>If you fill in the form for trainers on our front page: your name, email address, business name and rough number of clients.</td><td>To reply to you and tell you when the trainer version is ready.</td></tr>
   </table></div>
   <p>We do not collect your location, your contacts, your photos, or payment card details, and LaroFit contains no advertising or advertising trackers.</p>
 
@@ -111,6 +112,7 @@ const privacy = page('privacy.html', 'Privacy Policy',
     <tr><td><strong>OpenAI</strong></td><td>Turns your speech into text.</td><td>Short audio clips from Voice workouts.</td></tr>
     <tr><td><strong>DeepInfra</strong></td><td>Turns the coach’s lines into speech.</td><td>The text of the coach’s lines.</td></tr>
     <tr><td><strong>Anthropic</strong></td><td>Runs the AI workout builder and helps interpret spoken commands the app does not recognise.</td><td>Your messages to the builder, relevant profile and exercise details, and the text of some spoken phrases.</td></tr>
+    <tr><td><strong>Resend</strong></td><td>Sends our emails, such as the one that verifies your address.</td><td>Your email address and the content of the email. For the trainer interest form, what you entered in it.</td></tr>
     <tr><td><strong>Cloudflare</strong></td><td>Delivers the app and the exercise videos to your device.</td><td>Standard web request details, such as your IP address.</td></tr>
   </table></div>
   <p>We may also disclose information if the law requires it, or if the business is sold or merged, in which case this policy would continue to apply to your data.</p>
@@ -120,6 +122,7 @@ const privacy = page('privacy.html', 'Privacy Policy',
 
   <h2>How long we keep it</h2>
   <p>We keep your data for as long as you have an account. When you delete your account, your profile, programs, workouts, measurements, custom exercises, voice logs, error reports, usage counts and sign-in details are deleted from our database. Copies in our providers’ routine backups are removed on their normal schedule.</p>
+  <p>We keep trainer interest forms until we have been in touch about the trainer version, or until you ask us to delete yours by emailing ${EMAIL}.</p>
 
   <h2>Your choices and rights</h2>
   <ul>

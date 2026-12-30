@@ -64,6 +64,9 @@ label { font-size: 14px; font-weight: 500; }
 input, select { display: block; width: 100%; height: 48px; margin-top: 4px; padding: 0 14px; border: 0; border-radius: 10px; background: #fff; color: var(--ink);
                 font: 16px 'DM Sans', system-ui, sans-serif; }
 form .btn { margin-top: 6px; }
+.btn:disabled { opacity: 0.6; }
+.trap { position: absolute; left: -9999px; }
+.trainers .fine { font-size: 14px; margin: 0; }
 #form-msg { min-height: 24px; margin: 0; color: var(--volt); font-weight: 500; }
 
 .about p { margin-top: 12px; }
@@ -105,8 +108,8 @@ footer nav a { padding: 10px 0; }
         <a class="btn" href="signup.html">Start free</a>
         <p class="note">Free while we’re building it. No app store needed.</p>
       </div>
-      <img class="shot" src="welcome-app.webp" width="780" height="928"
-           alt="LaroFit during a bench press workout: the first set is logged by voice as 8 reps at 135 pounds, with a button to log the next set by hand.">
+      <img class="shot" src="welcome-app.webp" width="780" height="808"
+           alt="LaroFit during a bench press workout: the first set is logged as 8 reps at 135 pounds and marked as a personal record, with a button to log set 2.">
     </div>
   </div>
 
@@ -154,8 +157,10 @@ footer nav a { padding: 10px 0; }
             <option>More than 100</option>
           </select>
         </label>
+        <div class="trap" aria-hidden="true"><label>Website <input id="t-website" name="website" tabindex="-1" autocomplete="off"></label></div>
         <button class="btn" type="submit">Tell me when it’s ready</button>
         <p id="form-msg" role="status"></p>
+        <p class="fine">We use this only to contact you about the trainer version. <a href="privacy.html">Privacy</a></p>
       </form>
     </div>
   </section>
@@ -182,14 +187,30 @@ footer nav a { padding: 10px 0; }
 </footer>
 
 <script>
-// STEP 1 PREVIEW: the form checks what was typed but does not send or save anything yet.
-document.getElementById('trainer-form').addEventListener('submit', e => {
+// Sends the trainer form to the trainer-interest function (supabase/functions)
+document.getElementById('trainer-form').addEventListener('submit', async e => {
   e.preventDefault();
-  const name = document.getElementById('t-name'), email = document.getElementById('t-email');
-  const msg = document.getElementById('form-msg');
-  if (!name.value.trim()) { msg.textContent = 'Please add your name.'; name.focus(); return; }
-  if (!/^\S+@\S+\.\S+$/.test(email.value.trim())) { msg.textContent = 'Please check your email address.'; email.focus(); return; }
-  msg.textContent = 'Preview only: this form isn’t connected yet, so nothing was sent.';
+  const form = e.target, btn = form.querySelector('button'), msg = document.getElementById('form-msg');
+  const val = id => document.getElementById(id).value.trim();
+  const stop = (id, text) => { msg.textContent = text; document.getElementById(id).focus(); };
+  if (!val('t-name')) return stop('t-name', 'Please add your name.');
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(val('t-email'))) return stop('t-email', 'Please check your email address.');
+
+  btn.disabled = true;
+  msg.textContent = 'Sending…';
+  try {
+    const r = await fetch('https://sdaswuokokoxgsuwfjpg.supabase.co/functions/v1/trainer-interest', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: val('t-name'), email: val('t-email'), business: val('t-business'), clients: val('t-clients'), website: val('t-website') }),
+    });
+    if (!r.ok) throw new Error(r.status);
+    form.reset();
+    msg.textContent = 'Thanks! We’ll email you when it’s ready.';
+  } catch (err) {
+    msg.textContent = 'That didn’t send. Please try again, or email support@larofit.com.';
+  }
+  btn.disabled = false;
 });
 </script>
 </body>

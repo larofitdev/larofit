@@ -30,3 +30,10 @@ enabled = true
 # token, and then only answers the addresses listed in the ADMIN_EMAILS secret.
 verify_jwt = false
 entrypoint = "./functions/admin-stats/index.ts"
+
+[functions.trainer-interest]
+enabled = true
+# Off on purpose: the form on the public page is filled in by people without an account.
+# The function checks and limits what it accepts.
+verify_jwt = false
+entrypoint = "./functions/trainer-interest/index.ts"
