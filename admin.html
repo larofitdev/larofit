@@ -8,7 +8,7 @@
 <title>LaroFit — Admin</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="larofit.css?v=151">
+<link rel="stylesheet" href="larofit.css?v=152">
 <style>
 body { background: var(--bg); color: var(--text); font-family: var(--font-body); margin: 0; }
 .adm { max-width: 980px; margin: 0 auto; padding: calc(18px + env(safe-area-inset-top, 0px)) var(--page-pad) calc(48px + env(safe-area-inset-bottom, 0px)); }
@@ -38,6 +38,11 @@ tr.total td { font-weight: 700; background: var(--bg-card2); }
 .row-meta { color: var(--text-3); font-size: 12px; word-break: break-word; }
 button.row { display: block; width: 100%; text-align: left; background: none; border-left: none; border-right: none; border-top: none; font-family: inherit; color: inherit; cursor: pointer; min-height: 44px; }
 button.row:active { background: var(--bg-card2); }
+.trainer { display: flex; gap: 12px; }
+.trainer > a { flex: none; }
+.trainer img { width: 64px; height: 64px; object-fit: contain; border: 0.5px solid var(--border); border-radius: 12px; display: block; }
+.trainer a { color: inherit; }
+.swatch { display: inline-block; width: 16px; height: 16px; border-radius: 4px; border: 0.5px solid var(--border-md); vertical-align: -3px; margin-right: 4px; }
 .empty { padding: 18px 14px; font-size: 13px; color: var(--text-3); }
 .state { padding: 60px 20px; text-align: center; color: var(--text-2); font-size: 15px; line-height: 1.6; }
 .log-view { position: fixed; inset: 0; z-index: 500; background: var(--bg); display: none; flex-direction: column; }
@@ -67,7 +72,7 @@ button.row:active { background: var(--bg-card2); }
 <div class="lf-toast" id="toast" aria-live="polite"></div>
 
 <script src="supabase.min.js"></script>
-<script src="supabase-client.js?v=151"></script>
+<script src="supabase-client.js?v=152"></script>
 <script>
 const ADMIN_URL = 'https://sdaswuokokoxgsuwfjpg.supabase.co/functions/v1/admin-stats';
 
@@ -136,6 +141,14 @@ function render(d) {
       <div class="tile"><div class="tile-num">${today.ai}</div><div class="tile-label">AI requests</div></div>
       <div class="tile"><div class="tile-num">${money(cost(today))}</div><div class="tile-label">Estimated cost</div></div>
     </div>
+
+    <h2>Trainers interested${(d.trainers || []).length ? ' (' + d.trainers.length + ')' : ''}</h2>
+    <div class="card">${(d.trainers || []).length ? d.trainers.map(t => `
+      <div class="row trainer">${t.logo ? `<a href="${esc(t.logo)}" target="_blank" rel="noopener"><img src="${esc(t.logo)}" alt="Logo sent by ${esc(t.business || t.name)}"></a>` : ''}
+      <div><div class="row-msg">${esc(t.business || t.name)}</div>
+      <div class="row-meta">${t.business ? esc(t.name) + ' · ' : ''}<a href="mailto:${esc(t.email)}">${esc(t.email)}</a></div>
+      <div class="row-meta">${[when(t.created_at), t.clients && 'Clients: ' + t.clients, t.app_name && 'App name: ' + t.app_name, t.website].filter(Boolean).map(esc).join(' · ')}</div>
+      ${[t.main_color, t.accent_color].filter(c => /^#[0-9a-f]{6}$/.test(c || '')).map(c => `<span class="swatch" style="background:${c}"></span><span class="row-meta">${c}</span> `).join('')}</div></div>`).join('') : '<div class="empty">Nobody yet. Entries from the form on the front page show up here.</div>'}</div>
 
     <h2>Last 14 days</h2>
     <div class="card"><div class="scroll"><table>

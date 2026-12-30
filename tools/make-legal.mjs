@@ -81,7 +81,7 @@ const privacy = page('privacy.html', 'Privacy Policy',
     <tr><td><strong>Messages to the AI builder</strong></td><td>What you type when building a workout with AI or during setup.</td><td>To build the workout you asked for.</td></tr>
     <tr><td><strong>Usage counts</strong></td><td>How many AI, transcription and speech requests your account makes each day.</td><td>To enforce daily limits and control cost.</td></tr>
     <tr><td><strong>Device details and error reports</strong></td><td>The type of browser and device, recorded in voice diagnostic logs. If something in the app fails, a short report of what went wrong and on which page.</td><td>To find and fix faults, including ones that only happen on certain devices.</td></tr>
-    <tr><td><strong>Trainer interest form</strong></td><td>If you fill in the form for trainers on our front page: your name, email address, business name and rough number of clients.</td><td>To reply to you and tell you when the trainer version is ready.</td></tr>
+    <tr><td><strong>Trainer interest form</strong></td><td>If you fill in the form for trainers on our front page: your name, email address, business name and rough number of clients, and, if you add them, your logo, app name, colors and website.</td><td>To reply to you, tell you when the trainer version is ready and prepare your branding.</td></tr>
   </table></div>
   <p>We do not collect your location, your contacts, your photos, or payment card details, and LaroFit contains no advertising or advertising trackers.</p>
 

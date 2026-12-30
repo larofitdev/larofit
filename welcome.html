@@ -65,6 +65,19 @@ input, select { display: block; width: 100%; height: 48px; margin-top: 4px; padd
                 font: 16px 'DM Sans', system-ui, sans-serif; }
 form .btn { margin-top: 6px; }
 .btn:disabled { opacity: 0.6; }
+details { border: 1px solid rgba(255,255,255,0.25); border-radius: 10px; padding: 0 14px; }
+summary { padding: 14px 0; font-weight: 700; cursor: pointer; }
+summary span { font-weight: 400; color: var(--pale); }
+details > label, .colors { margin-bottom: 12px; }
+details > label { display: block; }
+.brand { display: flex; gap: 16px; align-items: center; margin-bottom: 12px; }
+.brand .file { flex: 1; }
+.file input { height: auto; padding: 10px; font-size: 14px; }
+.tile { width: 76px; flex: none; text-align: center; font-size: 12px; }
+.tile span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 4px; }
+#tile-icon { width: 64px; height: 64px; margin: 0 auto; border-radius: 15px; border: 2px solid var(--volt); background: var(--dark) center / 76% no-repeat; }
+.colors { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.colors input { padding: 6px; }
 .trap { position: absolute; left: -9999px; }
 .trainers .fine { font-size: 14px; margin: 0; }
 #form-msg { min-height: 24px; margin: 0; color: var(--volt); font-weight: 500; }
@@ -157,10 +170,23 @@ footer nav a { padding: 10px 0; }
             <option>More than 100</option>
           </select>
         </label>
-        <div class="trap" aria-hidden="true"><label>Website <input id="t-website" name="website" tabindex="-1" autocomplete="off"></label></div>
+        <details>
+          <summary>Add your logo and branding <span>(optional)</span></summary>
+          <div class="brand">
+            <div class="tile" aria-hidden="true"><div id="tile-icon"></div><span id="tile-name">Your app</span></div>
+            <label class="file">Logo <input id="t-logo" type="file" accept="image/*"></label>
+          </div>
+          <label>Name for your app <input id="t-app" name="app_name" maxlength="40" autocomplete="off"></label>
+          <div class="colors">
+            <label>Main color <input id="t-main" type="color" value="#1a1a1a"></label>
+            <label>Second color <input id="t-accent" type="color" value="#c6f135"></label>
+          </div>
+          <label>Website or Instagram <input id="t-site" name="website" maxlength="200" autocapitalize="none" autocomplete="url"></label>
+        </details>
+        <div class="trap" aria-hidden="true"><label>Leave this empty <input id="t-empty" name="leave_empty" tabindex="-1" autocomplete="off"></label></div>
         <button class="btn" type="submit">Tell me when it’s ready</button>
         <p id="form-msg" role="status"></p>
-        <p class="fine">We use this only to contact you about the trainer version. <a href="privacy.html">Privacy</a></p>
+        <p class="fine">We use this only for the trainer version: to contact you and prepare your branding. <a href="privacy.html">Privacy</a></p>
       </form>
     </div>
   </section>
@@ -187,6 +213,47 @@ footer nav a { padding: 10px 0; }
 </footer>
 
 <script>
+// ── Branding: a small picture of the trainer's home screen icon, drawn as they choose ──
+const el = id => document.getElementById(id);
+const picked = new Set();   // colors the trainer really chose (a color box always has some value)
+let logoData = '', logoType = '', logoBusy = false;
+function drawTile() {
+  const icon = el('tile-icon');
+  icon.style.backgroundColor = el('t-main').value;
+  icon.style.borderColor = el('t-accent').value;
+  icon.style.backgroundImage = logoData ? 'url(data:' + logoType + ';base64,' + logoData + ')' : 'none';
+  el('tile-name').textContent = el('t-app').value.trim() || 'Your app';
+}
+for (const id of ['t-main', 't-accent']) el(id).addEventListener('input', () => { picked.add(id); drawTile(); });
+el('t-app').addEventListener('input', drawTile);
+
+// Phone pictures are large: shrink to 1024 pixels, as PNG to keep a see-through background,
+// or as JPEG if that is still over 1 MB
+el('t-logo').addEventListener('change', async e => {
+  const file = e.target.files[0], msg = el('form-msg');
+  logoData = ''; msg.textContent = '';
+  if (file) {
+    logoBusy = true;
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image(); img.src = url; await img.decode();
+      const w = img.naturalWidth || 512, h = img.naturalHeight || 512, k = Math.min(1, 1024 / Math.max(w, h));
+      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+      let out = c.toDataURL('image/png');
+      if (out.length > 1300000) { g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); out = c.toDataURL('image/jpeg', 0.88); }
+      if (out.length > 1300000) throw new Error('too large');
+      logoType = out.slice(5, out.indexOf(';')); logoData = out.slice(out.indexOf(',') + 1);
+    } catch (err) {
+      e.target.value = '';
+      msg.textContent = 'That picture couldn’t be used. Try a PNG or JPEG.';
+    }
+    URL.revokeObjectURL(url);
+    logoBusy = false;
+  }
+  drawTile();
+});
+
 // Sends the trainer form to the trainer-interest function (supabase/functions)
 document.getElementById('trainer-form').addEventListener('submit', async e => {
   e.preventDefault();
@@ -196,16 +263,19 @@ document.getElementById('trainer-form').addEventListener('submit', async e => {
   if (!val('t-name')) return stop('t-name', 'Please add your name.');
   if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(val('t-email'))) return stop('t-email', 'Please check your email address.');
 
+  if (logoBusy) { msg.textContent = 'Your logo is still loading. Try again in a moment.'; return; }
+
   btn.disabled = true;
   msg.textContent = 'Sending…';
   try {
     const r = await fetch('https://sdaswuokokoxgsuwfjpg.supabase.co/functions/v1/trainer-interest', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: val('t-name'), email: val('t-email'), business: val('t-business'), clients: val('t-clients'), website: val('t-website') }),
+      body: JSON.stringify({ name: val('t-name'), email: val('t-email'), business: val('t-business'), clients: val('t-clients'), leave_empty: val('t-empty'),
+        app_name: val('t-app'), website: val('t-site'), logo: logoData, main_color: picked.has('t-main') ? val('t-main') : '', accent_color: picked.has('t-accent') ? val('t-accent') : '' }),
     });
     if (!r.ok) throw new Error(r.status);
-    form.reset();
+    form.reset(); logoData = ''; picked.clear(); drawTile();
     msg.textContent = 'Thanks! We’ll email you when it’s ready.';
   } catch (err) {
     msg.textContent = 'That didn’t send. Please try again, or email support@larofit.com.';

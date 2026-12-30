@@ -63,13 +63,19 @@ Deno.serve(async (req) => {
     }
     const emailOf = new Map(users.map((u) => [u.id, u.email || ""]));
 
-    const [workouts, usage, errors, logs] = await Promise.all([
+    const [workouts, usage, errors, logs, trainers] = await Promise.all([
       admin.from("workout_history").select("user_id, workout_date, duration_min").gte("workout_date", d14).order("workout_date"),
       admin.from("ai_usage").select("user_id, day, kind, count").gte("day", d14).order("day"),
       admin.from("client_errors").select("id, user_id, created_at, page, kind, message, build, device").order("created_at", { ascending: false }).limit(30),
       admin.from("voice_logs").select("id, user_id, created_at, build, reason").order("created_at", { ascending: false }).limit(30),
+      admin.from("trainer_interest").select("*").order("created_at", { ascending: false }).limit(100),
     ]);
-    for (const r of [workouts, usage, errors, logs]) if (r.error) return json({ error: r.error.message }, 500);
+    for (const r of [workouts, usage, errors, logs, trainers]) if (r.error) return json({ error: r.error.message }, 500);
+
+    // Logos are private files: each gets a link that works for an hour
+    const paths = (trainers.data || []).map((t) => t.logo_path).filter(Boolean);
+    const { data: links } = paths.length ? await admin.storage.from("trainer-logos").createSignedUrls(paths, 3600) : { data: [] };
+    const linkOf = new Map((links || []).map((l) => [l.path, l.signedUrl]));
 
     // The last 14 days, oldest first
     const days: string[] = [];
@@ -98,6 +104,7 @@ Deno.serve(async (req) => {
           .map((u) => ({ email: u.email, created_at: u.created_at, last_sign_in_at: u.last_sign_in_at })),
       },
       perDay,
+      trainers: (trainers.data || []).map((t) => ({ ...t, logo: linkOf.get(t.logo_path) || "" })),
       errors: (errors.data || []).map((e) => ({ ...e, email: emailOf.get(e.user_id) || "" })),
       voiceLogs: (logs.data || []).map((l) => ({ ...l, email: emailOf.get(l.user_id) || "" })),
     });
